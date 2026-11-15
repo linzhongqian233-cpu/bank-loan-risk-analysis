@@ -19,3 +19,6 @@ Thumbs.db
 
 # Plotly 本地备份（4.6MB，不入库，页面用 CDN + 本地 fallback）
 docs/plotly.min.js
+
+# 本地仓库备份，绝不入库
+.git.bak-*

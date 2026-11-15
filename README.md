@@ -98,12 +98,13 @@ bank-loan-risk-analysis/
 │   ├── to_parquet.py              CSV → Parquet（1.56 GB → 258 MB）
 │   ├── run_analysis.py            分层 / Vintage / 账龄状态 / 回款
 │   └── build_report.py            生成 Plotly 风控报表
-├── sql/                       5 个独立查询文件（DuckDB 语法）
+├── sql/                       6 个独立查询文件（DuckDB 语法）
 │   ├── 01_clean.sql               清洗规则 + 质量检查
 │   ├── 02_segmentation.sql        评级分层 + 粗利差
 │   ├── 03_vintage.sql             Vintage 矩阵（核心）
 │   ├── 04_mob_status.sql          账龄 × 状态分布
-│   └── 05_recovery.sql            回款构成与回收率
+│   ├── 05_recovery.sql            回款构成与回收率
+│   └── 06_rollrate_proxy.sql      迁徙率替代视图（含口径说明）
 ├── docs/
 │   ├── decision_memo.md           2 页决策备忘录（结论前置）
 │   ├── data_quality.md            数据体检报告

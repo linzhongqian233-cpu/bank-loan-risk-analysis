@@ -189,6 +189,31 @@ fig_mob.update_layout(
     xaxis=dict(title="账龄（月）", gridcolor="#1b2b3d"), yaxis=dict(title="占比 %", gridcolor="#1b2b3d"),
 )
 
+# ---------------- 5. 账龄 × 状态热力图（迁徙率替代视图） ----------------
+# 说明：数据无逐月状态快照，无法计算真实 Roll Rate；
+#       这里用「账龄 × 状态占比」矩阵做近似，两列一并呈现便于横向对比。
+roll_cols = [("已结清", "paid"), ("在还中", "curr"), ("逾期中", "late"), ("已核销", "bad")]
+z_roll = [[float(ms[c].iloc[i]) for _, c in roll_cols] for i in range(len(ms))]
+t_roll = [[f"{v:.1f}%" for v in row] for row in z_roll]
+
+fig_roll = go.Figure(go.Heatmap(
+    z=z_roll,
+    x=[n for n, _ in roll_cols],
+    y=[f"{a} 月" for a in ms["age"]],
+    text=t_roll, texttemplate="%{text}",
+    colorscale=[[0, "#0d1b2a"], [0.35, "#1b4965"], [0.7, "#c96f2f"], [1, "#8c1c13"]],
+    colorbar=dict(title="占比<br>(%)", thickness=12, len=0.85),
+    hovertemplate="账龄 %{y}<br>状态 %{x}<br>占比 %{text}<extra></extra>",
+    xgap=2, ygap=2,
+))
+fig_roll.update_layout(
+    title=dict(text="账龄 × 状态分布矩阵（迁徙率替代视图）", font=dict(size=15, color="#e8eef5")),
+    height=420, margin=dict(l=90, r=30, t=55, b=45),
+    paper_bgcolor="#0d1b2a", plot_bgcolor="#0d1b2a",
+    font=dict(color="#c9d6e3", size=11),
+    yaxis=dict(autorange="reversed"),
+)
+
 # ---------------- KPI ----------------
 kpi = duckdb.sql(f"""
 WITH b AS ({BASE})
@@ -267,6 +292,15 @@ HTML = f"""<!DOCTYPE html>
   </div>
 
   <div class="panel">{fig_html(fig_recovery)}</div>
+
+  <div class="panel">
+    <span class="tag">替代口径</span>
+    <span style="color:#8fa3b8;font-size:12.5px">
+      真正的迁徙率需要逐月状态快照，本数据只有终态。此矩阵按账龄统计各状态占比，
+      可看出风险暴露窗口，但不能读成「M1→M2 的转移比例」。
+    </span>
+    {fig_html(fig_roll)}
+  </div>
 
   <div class="foot">
     <strong>数据局限：</strong>① 无月度状态快照，无法计算真正的迁徙率（Roll Rate），仅以「账龄 × 状态」近似；
