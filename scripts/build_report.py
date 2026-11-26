@@ -32,7 +32,7 @@ WITH src AS (
       AND loan_status IS NOT NULL AND issue_d IS NOT NULL
 ),
 clean AS (
-    SELECT CAST(id AS VARCHAR) AS loan_id, loan_amnt, int_rate, grade,
+    SELECT CAST(id AS VARCHAR) AS loan_id, loan_amnt, int_rate, term, grade,
            loan_status,
            strptime(issue_d,'%b-%Y')::DATE AS issue_date,
            CASE WHEN last_pymnt_d IS NULL OR last_pymnt_d='' THEN NULL
@@ -214,6 +214,47 @@ fig_roll.update_layout(
     yaxis=dict(autorange="reversed"),
 )
 
+# ---------------- 6. 期限结构对比（36 vs 60 个月） ----------------
+term = duckdb.sql(f"""
+WITH b AS ({BASE})
+SELECT TRIM(term)                        AS 期限,
+       COUNT(*)                          AS 笔数,
+       ROUND(AVG(int_rate), 2)           AS 平均利率,
+       ROUND(AVG(loan_amnt), 0)          AS 平均金额,
+       ROUND(SUM(is_bad) * 100.0 / COUNT(*), 2)                AS 不良率,
+       ROUND(SUM(total_rec_prncp) * 100.0 / SUM(loan_amnt), 2) AS 本金回收率,
+       ROUND(SUM(total_pymnt) * 100.0 / SUM(loan_amnt), 2)     AS 总回款率
+FROM b
+GROUP BY TRIM(term)
+ORDER BY 期限
+""").df()
+
+fig_term = go.Figure()
+fig_term.add_trace(go.Bar(
+    x=term["期限"], y=term["不良率"], name="不良率 %",
+    marker_color="#c96f2f",
+    text=[f"{v:.1f}%" for v in term["不良率"]], textposition="outside",
+    textfont=dict(color="#e8eef5", size=11),
+    hovertemplate="期限 %{x}<br>不良率 %{y:.2f}%<extra></extra>",
+))
+fig_term.add_trace(go.Bar(
+    x=term["期限"], y=term["本金回收率"], name="本金回收率 %",
+    marker_color="#2a9d8f",
+    text=[f"{v:.1f}%" for v in term["本金回收率"]], textposition="outside",
+    textfont=dict(color="#e8eef5", size=11),
+    hovertemplate="期限 %{x}<br>本金回收率 %{y:.2f}%<extra></extra>",
+))
+fig_term.update_layout(
+    barmode="group",
+    title=dict(text="期限结构对比：60 个月期不良率 16.2%（36 个月期 10.2%），本金回收率仅 51.5%", font=dict(size=15, color="#e8eef5")),
+    height=420, margin=dict(l=60, r=30, t=55, b=45),
+    paper_bgcolor="#0d1b2a", plot_bgcolor="#0d1b2a",
+    font=dict(color="#c9d6e3"),
+    legend=dict(orientation="h", y=1.12, x=0),
+    xaxis=dict(gridcolor="#1b2b3d"),
+    yaxis=dict(gridcolor="#1b2b3d", range=[0, 100]),
+)
+
 # ---------------- KPI ----------------
 kpi = duckdb.sql(f"""
 WITH b AS ({BASE})
@@ -301,6 +342,8 @@ HTML = f"""<!DOCTYPE html>
     </span>
     {fig_html(fig_roll)}
   </div>
+
+  <div class="panel">{fig_html(fig_term)}</div>
 
   <div class="foot">
     <strong>数据局限：</strong>① 无月度状态快照，无法计算真正的迁徙率（Roll Rate），仅以「账龄 × 状态」近似；
